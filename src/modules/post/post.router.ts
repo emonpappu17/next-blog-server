@@ -3,7 +3,7 @@ import { PostController } from './post.controller';
 
 const router = express.Router();
 
-
+router.get('/stats', PostController.getBlogStat)
 router.post("/", PostController.createPost)
 router.get("/", PostController.getAllPosts);
 router.get("/:id", PostController.getPostById);
