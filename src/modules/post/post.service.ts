@@ -45,16 +45,88 @@ const createPost = async (payload: Prisma.PostCreateInput): Promise<Post> => {
     return result;
 }
 
-const getAllPosts = async () => {
-    const result = await prisma.post.findMany();
-    return result;
+const getAllPosts = async ({
+    page = 1,
+    limit = 10,
+    search,
+    isFeatured,
+    tags
+}: {
+    page?: number,
+    limit?: number,
+    search?: string,
+    isFeatured?: boolean,
+    tags?: string[]
+}) => {
+    const skip = (page - 1) * limit;
+    // console.log(search);
+    // console.log({ isFeatured });
+    console.log(tags);
+
+    const where: any = {
+        AND: [
+            search && {
+                OR: [
+                    {
+                        title: {
+                            contains: search,
+                            mode: "insensitive"
+                        },
+                    },
+                    {
+                        content: {
+                            contains: search,
+                            mode: "insensitive"
+                        }
+                    }
+                ]
+            },
+            typeof isFeatured === 'boolean' && { isFeatured },
+            (tags && tags.length > 0) && { tags: { hasEvery: tags } }
+        ].filter(Boolean)
+    };
+
+    const result = await prisma.post.findMany({
+        skip,
+        take: limit,
+        where,
+        include: {
+            author: true
+        },
+        orderBy: {
+            createdAt: "desc"
+        }
+    });
+
+    const total = await prisma.post.count({ where });
+
+    return {
+        data: result,
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit)
+        }
+    };
 };
 
 const getPostById = async (id: number) => {
-    const result = await prisma.post.findUnique({
-        where: { id },
-        include: { author: true },
-    });
+    const result = await prisma.$transaction(async (tx) => {
+        await tx.post.update({
+            where: { id },
+            data: {
+                views: {
+                    increment: 1
+                }
+            }
+        })
+
+        return await tx.post.findUnique({
+            where: { id },
+            include: { author: true },
+        });
+    })
 
     return result;
 };
